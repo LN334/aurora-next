@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AuroraMark } from "../ui/AuroraMark";
 import { ProviderLogos } from "../ui/ProviderLogo";
 import { TrackList } from "../ui/TrackList";
 import { GENRES } from "../features/ranking/genres";
@@ -24,6 +25,14 @@ const AURORA: Plat = "aurora";
 /* 综合榜固定一百首：并集排序后截断，不因为「只有一家收录」就变短。 */
 const AURORA_SIZE = 100;
 
+/**
+ * B 站不参与综合榜合并。
+ *
+ * 它是视频站：榜名只有「音乐区排行 / 全站排行」，名次算的是视频热度，
+ * 与歌曲榜的名次不可比；混进来等于把 MV、翻唱、切片当成同一首歌的排名。
+ */
+const NOT_MERGED: ReadonlySet<string> = new Set(["bilibili"]);
+
 type AuroraPick = { provider: ProviderId; nativeId: string };
 type AuroraCat = { key: string; name: string; picks: AuroraPick[] };
 type AuroraResult = { tracks: RankedTrack[]; marks: Record<string, string> };
@@ -38,6 +47,12 @@ const AURORA_CATS = GENRES.filter((g) => g.key !== "other").map((g) => ({
   re: g.re,
 }));
 
+/** 兜底时每家出哪个榜：热歌 / 飙升 / 热门 这类名字优先，其次直接用第一个。 */
+const SPOTLIGHT = /热歌|飙升|热门|排行|每日|新歌/;
+function spotlight(boards: Toplist[]): Toplist | null {
+  return boards.find((b) => SPOTLIGHT.test(b.name)) ?? boards[0] ?? null;
+}
+
 /**
  * 平台真实榜单 + Aurora 综合榜。
  *
@@ -50,6 +65,8 @@ export function RankingPage() {
 
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [active, setActive] = useState<Plat | null>(null);
+  /* 可合并的音乐平台够两家，综合榜才成立 */
+  const [canMerge, setCanMerge] = useState(false);
   const [boards, setBoards] = useState<Board[]>([]);
   const [boardId, setBoardId] = useState("");
   const [tracks, setTracks] = useState<RankedTrack[]>([]);
@@ -71,9 +88,11 @@ export function RankingPage() {
       }
       const infos = await api.caps();
       const withTop = infos.filter((i) => i.capabilities.includes("toplists") && i.enabled);
+      const mergeable = withTop.filter((i) => !NOT_MERGED.has(i.id));
       setProviders(withTop);
-      /* 两家以上才有得合，否则直接进第一家平台 */
-      if (withTop.length >= 2) setActive(AURORA);
+      setCanMerge(mergeable.length >= 2);
+      /* 两家以上音乐平台才有得合，否则直接进第一家平台 */
+      if (mergeable.length >= 2) setActive(AURORA);
       else if (withTop.length > 0) setActive(withTop[0].id as ProviderId);
       else setLoading(false);
     })();
@@ -96,7 +115,7 @@ export function RankingPage() {
         return;
       }
       const all = await Promise.all(
-        providers.map(async (p) => {
+        providers.filter((p) => !NOT_MERGED.has(p.id)).map(async (p) => {
           const res = await api.call<Toplist[]>(p.id as ProviderId, "toplists");
           return { provider: p.id as ProviderId, boards: res.ok ? res.data : [] };
         }),
@@ -111,6 +130,16 @@ export function RankingPage() {
           if (hit) picks.push({ provider: list.provider, nativeId: hit.nativeId });
         }
         if (picks.length >= 2) plan.push({ key: cat.key, name: cat.name, picks });
+      }
+      /* 各家榜名并不都带风格词，一家风格都凑不齐时不能整页空着：
+         各家各取最能代表当下的一榜，合成一张「综合热榜」，跨平台合并照样成立。 */
+      if (plan.length === 0) {
+        const picks: AuroraPick[] = [];
+        for (const list of all) {
+          const hit = spotlight(list.boards);
+          if (hit) picks.push({ provider: list.provider, nativeId: hit.nativeId });
+        }
+        if (picks.length >= 2) plan.push({ key: "all", name: "综合热榜", picks });
       }
       if (plan.length === 0) {
         setCats([]);
@@ -340,13 +369,13 @@ export function RankingPage() {
   return (
     <div className="page">
       <div className="rank-tabs">
-        {providers.length >= 2 ? (
+        {canMerge ? (
           <button
             data-id="aurora"
             className={"rank-plat rank-plat-aurora" + (isAurora ? " on" : "")}
             onClick={() => setActive(AURORA)}
           >
-            <i className="src-dot" style={{ background: "#8b7cff" }} />
+            <AuroraMark size={14} />
             <span>Aurora</span>
             <span className="rank-badge">算法合并</span>
           </button>
@@ -440,6 +469,8 @@ export function RankingPage() {
           tracks={shown}
           onPlay={playTrack}
           marksOf={isAurora ? (t) => (auroraAt?.marks[t.id] ?? null) : undefined}
+          /* 整页就是这一家的榜，行尾再挂一次平台名只是噪音 */
+          hideSource
         />
       )}
     </div>

@@ -415,6 +415,9 @@
   background: rgba(139, 124, 255, 0.14);
   color: #d6d0ff;
 }
+.rank-plat .brand-mark {
+  flex: none;
+}
 .rank-bar {
   display: flex;
   align-items: center;
