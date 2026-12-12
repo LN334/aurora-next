@@ -17,6 +17,10 @@ const firstArtist = (s: string): string => s.split(/[/、&]|feat\./i)[0] ?? s;
 
 const SOURCE_ORDER: SourceId[] = ["netease", "qq", "kugou", "qishui", "bilibili", "local"];
 
+/** 已合并过的条目沿用它的来源列表，否则只有自己所在的那一家。 */
+const sourcesOf = (x: { source: SourceId; sources?: SourceId[] }): SourceId[] =>
+  x.sources?.length ? x.sources : [x.source];
+
 const sortSources = (list: SourceId[]): SourceId[] =>
   [...new Set(list)].sort((a, b) => SOURCE_ORDER.indexOf(a) - SOURCE_ORDER.indexOf(b));
 
@@ -38,11 +42,13 @@ export function mergeTracks(list: Track[]): Track[] {
     const hit = bucket.get(key);
 
     if (!hit) {
-      bucket.set(key, {
-        ...t,
-        sources: [t.source],
-        alts: nativeId ? [{ provider: t.source, nativeId }] : [],
-      });
+      /* 传进来的可能已经是合并过的行（列表页与 TrackList 各自都会合一次），
+         别把已有的多来源抹成单来源——那样来源徽章会越合越少。 */
+      const alts = (t.alts ?? []).map((a) => ({ ...a }));
+      if (nativeId && !alts.some((a) => a.provider === t.source)) {
+        alts.push({ provider: t.source, nativeId });
+      }
+      bucket.set(key, { ...t, sources: sortSources(sourcesOf(t)), alts });
       continue;
     }
 
@@ -75,7 +81,7 @@ export function mergeArtists(list: Artist[]): Artist[] {
     const key = norm(a.name);
     const hit = bucket.get(key);
     if (!hit) {
-      bucket.set(key, { ...a, sources: [a.source] });
+      bucket.set(key, { ...a, sources: sortSources(sourcesOf(a)) });
       continue;
     }
     hit.sources = sortSources([...(hit.sources ?? []), a.source]);
@@ -93,7 +99,7 @@ export function mergeAlbums(list: Album[]): Album[] {
     const key = norm(a.name) + "|" + norm(firstArtist(a.artist));
     const hit = bucket.get(key);
     if (!hit) {
-      bucket.set(key, { ...a, sources: [a.source] });
+      bucket.set(key, { ...a, sources: sortSources(sourcesOf(a)) });
       continue;
     }
     hit.sources = sortSources([...(hit.sources ?? []), a.source]);
@@ -114,7 +120,7 @@ export function mergePlaylists(list: Playlist[]): Playlist[] {
   for (const p of list) {
     if (seen.has(p.id)) continue;
     seen.add(p.id);
-    out.push({ ...p, sources: [p.source] });
+    out.push({ ...p, sources: sortSources(sourcesOf(p)) });
   }
   return out;
 }
