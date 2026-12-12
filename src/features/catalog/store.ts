@@ -55,6 +55,27 @@ function interleave<T>(rows: T[][]): T[] {
   return out;
 }
 
+/**
+ * 一家平台的收藏一次最多给 500 条：收藏多了，界面只显示前 500，还不报错。
+ * 分页接口能翻的平台接着往下翻，凑到上限或某页不满为止。
+ */
+const COLLECT_PAGE = 500;
+const COLLECT_MAX = 2000;
+const PAGED: ReadonlySet<string> = new Set(["netease"]);
+
+async function collect<T>(id: ProviderId, method: "myAlbums" | "myArtists"): Promise<T[]> {
+  const first = await callOne<T[]>(id, method, [COLLECT_PAGE, 0]);
+  if (!first || first.length < COLLECT_PAGE || !PAGED.has(id)) return first ?? [];
+  const out = [...first];
+  for (let page = 1; out.length < COLLECT_MAX; page += 1) {
+    const next = await callOne<T[]>(id, method, [COLLECT_PAGE, page * COLLECT_PAGE]);
+    if (!next || next.length === 0) break;
+    out.push(...next);
+    if (next.length < COLLECT_PAGE) break;
+  }
+  return out;
+}
+
 async function gather(kind: DiscoverKind, limit: number, offset = 0) {
   const ids = await withCap("discover");
   const rows = await Promise.all(ids.map((id) => callOne<Row>(id, "discover", [kind, limit, offset])));
@@ -137,7 +158,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       );
       /* 专辑页只放用户收藏的：四家各取「我收藏的专辑」再按同名合并。 */
       const albumsP = Promise.all(
-        albumIds.map((id) => callOne<ProviderAlbum[]>(id, "myAlbums", [])),
+        albumIds.map((id) => collect<ProviderAlbum>(id, "myAlbums")),
       );
       /* 首页的新碟：四家各取「新碟上架」，与收藏无关。
        * 取 36 张是给「换一批」留池子：一页 12 张，三页换完才向平台再要。 */
@@ -146,7 +167,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       );
       /* 艺人页只放用户关注的：四家各取「我关注的歌手」再合并。 */
       const artistsP = Promise.all(
-        artistIds.map((id) => callOne<ProviderArtist[]>(id, "myArtists", [200])),
+        artistIds.map((id) => collect<ProviderArtist>(id, "myArtists")),
       );
 
       const head = (async () => {

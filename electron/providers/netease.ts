@@ -363,7 +363,7 @@ export const neteaseProvider: Provider = {
   },
 
   /** 收藏的专辑：未登录上游就给空，这里也照实空着。 */
-  async myAlbums(limit = 200, offset = 0): Promise<Album[]> {
+  async myAlbums(limit = 500, offset = 0): Promise<Album[]> {
     const list = await nd.neteaseAlbumSublist(limit, offset);
     return list.map<Album>((a) => ({
       id: trackId("netease", a.id),
@@ -377,7 +377,7 @@ export const neteaseProvider: Provider = {
     }));
   },
 
-  async myArtists(limit = 200, offset = 0): Promise<Artist[]> {
+  async myArtists(limit = 500, offset = 0): Promise<Artist[]> {
     const list = await nd.neteaseArtistSublist(limit, offset);
     return list.map<Artist>((a) => ({
       id: trackId("netease", a.id),
