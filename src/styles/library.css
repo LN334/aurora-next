@@ -734,6 +734,9 @@
 .art-src { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: middle; }
 .art-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
 
+/* 分片渲染的续加载哨兵：滚到这里再画下一屏。 */
+.lib-more { padding: 22px 4px 10px; font-size: 12px; color: var(--text-2); text-align: center; }
+
 .lib-void { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 56px 4px; }
 .lib-void-text { margin: 0; font-size: 13px; color: var(--text-2); max-width: 460px; line-height: 1.7; }
 

@@ -46,6 +46,10 @@ export function TrackList({
   /* 同一首歌几家都有就并成一行：多出来的平台只是加一枚来源标记 */
   const rows = useMemo(() => mergeTracks(tracks), [tracks]);
 
+  /* 红心查一遍就够：几百行的列表里每行都 some() 一遍，是拿 616 个红心逐行比 616 次。
+     换成 Set 之后每行只查一次哈希。 */
+  const likedIds = useMemo(() => new Set(likes.map((t) => t.id)), [likes]);
+
   /* 点行即播，并把这一整张表设为队列——这样「下一首」才是往下走，而不是跳回 mock 池 */
   const playAt = (i: number) => {
     if (onPlay) onPlay(rows[i]);
@@ -58,7 +62,7 @@ export function TrackList({
     <div className={"tracks" + (hideSource ? " is-plain" : "")}>
       {rows.map((tk, row) => {
         const marks = marksOf ? (marksOf(tk) ?? "—") : null;
-        const liked = likes.some((t) => t.id === tk.id);
+        const liked = likedIds.has(tk.id);
         /* B 站的「歌手」是 UP 主，不是任何平台的歌手实体；按名字兜底只会搜到同名的别人。 */
         const artistLinked = tk.source !== "bilibili";
         return (
