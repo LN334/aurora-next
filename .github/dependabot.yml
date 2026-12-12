@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    versioning-strategy: increase
+    ignore:
+      # glob@7 由 electron-winstaller → temp → rimraf@2 锁死：rimraf 2 只收回调式
+      # API，修掉漏洞的 glob 14 只提供 Promise，强升会直接打断打包。这条链只在
+      # Squirrel.Windows 目标下执行，本项目只产出 NSIS 安装包，不会进入发行产物。
+      - dependency-name: "glob"
+        versions: ["< 14.0.6"]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      # 补丁与次版本合并成一条，减少噪音
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci

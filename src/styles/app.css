@@ -1,0 +1,1587 @@
+.app {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr;
+  grid-template-rows: 1fr var(--playbar-h);
+  transition: grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+
+  /*
+   * 顶栏默认常显，页面顶上这段留白就是给它的。值恒等于栏高，不跟着开合变——
+   * 一变就是整页上下挪 40px，鼠标底下的按钮会跑掉，点搜索尤其明显。
+   * （自动收起模式在设置里可以开，那种模式下顶上会多留一段空。）
+   */
+  --topbar-inset: var(--topbar-h);
+}
+
+
+/* 壁纸层：用户选的图 / 视频，最底下 */
+.wallpaper {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.wallpaper-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.94);
+  transform: scale(1.03);
+}
+
+/* 没设壁纸时的色场，由封面取色演化而来 */
+.wallpaper-we {
+  position: absolute;
+  inset: 0;
+  filter: brightness(0.94);
+  transform: scale(1.03);
+  background-size: cover;
+  background-position: center;
+}
+
+.wallpaper-we canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+.wallpaper-fallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(72% 62% at 14% 6%, rgba(139, 124, 255, 0.52), transparent 62%),
+    radial-gradient(64% 58% at 88% 92%, rgba(74, 211, 196, 0.38), transparent 62%),
+    radial-gradient(86% 72% at 58% 44%, rgba(255, 108, 158, 0.26), transparent 66%),
+    var(--bg);
+}
+
+/* 模糊只在设了 >0 时才挂上：blur(0px) 也会把整层拉进滤镜管线，白排一遍。 */
+.wallpaper[data-wp-blur="on"] .wallpaper-media,
+.wallpaper[data-wp-blur="on"] .wallpaper-we {
+  filter: brightness(0.94) blur(var(--wp-blur, 0px));
+}
+
+/* 遮罩：浓度由设置里的滑杆控制 */
+.wallpaper-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 6, 9, 0.6), rgba(6, 6, 9, 0.84));
+  opacity: calc(var(--wp-dim, 42) / 100);
+}
+
+/* ── 顶栏（浮在内容之上，滚动时透出模糊） ── */
+.topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--topbar-h);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px 0 16px;
+  background: rgba(7, 7, 10, 0.58);
+  backdrop-filter: blur(16px) saturate(1.4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+}
+
+/* 顶栏默认整条藏在窗口上方，碰顶部才滑下。本体透明，只留一道 6px 渐变做提示。 */
+.app:not([data-topbar="shown"]) .topbar {
+  transform: translateY(calc(-100% + 6px));
+  opacity: 0;
+}
+
+/* 收起时露在外面的那 6px，用一条玻璃渐变代替栏体，既能看见又不挡视线。 */
+.app:not([data-topbar="shown"])::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0));
+  z-index: 19;
+  pointer-events: none;
+}
+
+/* 没有悬停的环境（触屏、遥控器）就别藏了，否则点不到。 */
+@media (hover: none) {
+  .app:not([data-topbar="shown"]) .topbar {
+    transform: none;
+    opacity: 1;
+  }
+
+  .app:not([data-topbar="shown"])::before {
+    display: none;
+  }
+
+  /* 触屏上栏是强制常显的，留白也得跟着常显，否则内容会被压到栏底下。 */
+  .app:not([data-topbar="shown"]) { --topbar-inset: var(--topbar-h); }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 620;
+  letter-spacing: 0.01em;
+  padding-right: 6px;
+}
+
+.brand-mark {
+  flex: none;
+  display: block;
+  /* 标识本身已经去底，只留一点冷光晕，别再套一个方块 */
+  filter: drop-shadow(0 0 10px rgba(139, 124, 255, 0.32));
+}
+
+.brand-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.nav-btns { display: flex; gap: 2px; }
+
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  transition: background 120ms, color 120ms;
+}
+.icon-btn:hover { background: var(--bg-2); color: var(--text); }
+.icon-btn:active { background: var(--bg-3); }
+
+
+.topbar-right { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+
+/* ── 侧栏 ─────────────────────────────── */
+.sidebar {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  /* 顶部至少让出顶栏那 40px：搜索行就在第一行，不然鼠标一上去顶栏下来正好把它盖掉。 */
+  padding: max(44px, calc(var(--topbar-inset) + 4px)) 10px 10px;
+  border-right: 1px solid var(--line);
+  background: rgba(13, 13, 18, 0.52);
+  position: relative;
+  z-index: 1;
+  overflow: auto;
+}
+
+.top-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 2px;
+  font-weight: 620;
+  letter-spacing: 0.01em;
+}
+
+.side-group { display: grid; gap: 1px; }
+
+.side-label {
+  padding: 4px 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+
+.side-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: 13.5px;
+  transition: background 120ms, color 120ms;
+}
+.side-item:hover { background: var(--bg-2); color: var(--text); }
+.side-item.active { background: var(--accent-soft); color: var(--text); }
+.side-item.active .side-ico { color: var(--accent); }
+.side-ico { display: grid; place-items: center; color: var(--text-3); }
+.side-item.active .side-ico, .side-item:hover .side-ico { color: inherit; }
+
+.sidebar-foot { margin-top: auto; display: grid; gap: 1px; }
+
+/* 顶栏收起来以后，搜索得有个看得见的入口；快捷键提示只是顺带告诉人 Ctrl+K 能用 */
+.side-search .side-kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+/* ── 主内容 ───────────────────────────── */
+.main {
+  grid-column: 2;
+  grid-row: 1;
+  overflow: auto;
+  /* 封面图后到会把内容顶高，关掉滚动锚定，否则切页会停在中途。 */
+  overflow-anchor: none;
+  position: relative;
+  z-index: 1;
+  scrollbar-gutter: stable;
+  background: rgba(8, 8, 12, 0.3);
+}
+
+/* 切页：淡入 + 轻微上移。首帧由 PageStage 同步设置，兜底定时器负责终态。 */
+.stage {
+  min-height: 100%;
+  opacity: 1;
+  transform: none;
+  transition: opacity 190ms ease, transform 210ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.app.is-now .stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/*
+ * 74 拆成「顶栏高度 + 26 呼吸」。顶栏一收，上面那 48 就还给内容，
+ * 页面整体上提，不再留一条空带；栏滑下来时内容跟着下移，220ms 与栏同节奏。
+ */
+.page {
+  padding: calc(var(--topbar-inset) + 26px) 30px 40px;
+  max-width: 1360px;
+}
+
+/* 页头去掉之后，新建这类动作单独占一行、贴右。 */
+.page-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.page-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+
+.page-title {
+  margin: 6px 0 22px;
+  font-size: 30px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+
+/* 关掉装饰性动效：旋转的播放键、封面对位过渡、进度流光都停 */
+[data-motion="off"] *,
+[data-motion="off"] *::before,
+[data-motion="off"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* ── 播放条 ───────────────────────────── */
+.playbar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 0 18px;
+  height: var(--playbar-h);
+  /* 底色已 90% 不透明，模糊几乎看不出来，却要常年占一整条离屏层，去掉。 */
+  background: rgba(9, 9, 13, 0.97);
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * 播放条两态：有歌 76、空着 6。
+ * --playbar-h 同时喂给播放条自身的 height、页面底部留白和几个贴着底部的浮层，改一处大家一起动。
+ */
+.app[data-playbar="ready"] { --playbar-h: 76px; }
+.app[data-playbar="asleep"] { --playbar-h: 6px; }
+
+/* 收起时内容不许露头；只在空态剪，有歌时 EQ/队列浮层还挂在里面。 */
+.app[data-playbar="asleep"] .playbar {
+  overflow: hidden;
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+
+/* 进度条贴播放条顶沿、通栏到底，像一条发光的进度线 */
+.pb-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  z-index: 2;
+  cursor: pointer;
+  transition: height 140ms;
+}
+.pb-progress.is-scrub .track-dot { transform: scale(1.25); }
+
+.pb-progress:hover { height: 6px; }
+
+/* 悬停/拖动时贴指针的目标时间。条子本身只有 4px，位置看不出毫秒。
+   pointer-events 必须关掉：气泡在条上方，接事件的话指针会被判定为离开。 */
+.pb-tip {
+  position: absolute;
+  bottom: 14px;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(16, 16, 20, 0.94);
+  color: rgba(244, 244, 248, 0.94);
+  font-size: 11.5px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  z-index: 3;
+}
+.pb-progress .track {
+  height: 100%;
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.1);
+}
+.pb-progress .track-fill {
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(90deg, #8b7cff, #4ad3c4 55%, #ff6c9e);
+  will-change: width;
+}
+.pb-progress .track-dot {
+  top: 50%;
+  will-change: left;
+}
+
+.now { display: flex; align-items: center; gap: 11px; min-width: 0; }
+
+.now-cover {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex: none;
+  padding: 0;
+  cursor: pointer;
+}
+.now-cover-hover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.46);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 140ms;
+}
+.now-cover:hover .now-cover-hover { opacity: 1; }
+
+.now-meta { min-width: 0; }
+.now-title {
+  font-size: 13px;
+  font-weight: 560;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.now-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  min-width: 0;
+}
+.now-artist {
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.now-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-3);
+  opacity: 0.55;
+  flex: none;
+}
+.now-src {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+.heart-btn { flex: none; color: var(--text-3); }
+.heart-btn:hover { color: #ff6c9e; }
+
+/* 中区钉在窗口几何中心：播放键始终落在整窗中线上 */
+.transport {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 400px;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+}
+/* 左右各自成组：播放键的格子在几何中间，两侧按钮数量不影响它 */
+.transport-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.transport-side { display: flex; align-items: center; gap: 12px; }
+.transport-side.left { justify-content: flex-end; }
+.transport-side.right { justify-content: flex-start; }
+.transport-row .icon-btn { color: var(--text-2); }
+.transport-row .icon-btn:hover { color: var(--text); }
+
+/*
+ * 播放键就是一颗白圆。
+ * 早先外面套了一圈缓缓旋转的 conic 极光，实机看是一道模糊彩边，
+ * 白芯被衬得像偏了位；控制键的重心只该由按钮本身决定。
+ */
+.play-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #0d0d13;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.26);
+  transition: transform 140ms, background 140ms;
+  flex: none;
+}
+.play-btn:hover { transform: scale(1.05); background: #f6f4ff; }
+.play-btn:active { transform: scale(0.96); }
+
+/* 取流中：按钮外圈转一圈。没有这个，点一首歌要等几秒才出声，看着像点了没反应。 */
+.play-btn.is-loading { position: relative; }
+.play-btn.is-loading::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid rgba(139, 124, 255, 0.34);
+  border-top-color: #b6a9ff;
+  box-shadow: 0 0 10px rgba(139, 124, 255, 0.26);
+  animation: pb-spin 720ms linear infinite;
+  pointer-events: none;
+}
+@keyframes pb-spin {
+  to { transform: rotate(360deg); }
+}
+
+.tnum { font-variant-numeric: tabular-nums; }
+.pb-time {
+  margin-right: 8px;
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+.track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+}
+.track-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8b7cff, #4ad3c4 62%, #ff6c9e);
+  box-shadow: 0 0 10px rgba(139, 124, 255, 0.5);
+}
+.track-dot {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 3px rgba(139, 124, 255, 0.22);
+  opacity: 0;
+  transition: opacity 140ms;
+}
+.track { transition: height 140ms; }
+.track:hover { height: 6px; }
+.track:hover .track-dot { opacity: 1; }
+.track:hover .track-fill { filter: brightness(1.12); }
+
+.tools { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.vol { display: flex; align-items: center; gap: 6px; }
+.vol-track {
+  width: 0;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  opacity: 0;
+  cursor: pointer;
+  transition: width 0.16s ease, opacity 0.16s ease;
+  /* 轨道本身拉高到 14px 便于点按，视觉上仍是一条 4px 的细线 */
+  background: linear-gradient(rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.09)) center / 100% 4px no-repeat;
+}
+.vol:hover .vol-track,
+.vol.is-drag .vol-track {
+  width: 72px;
+  opacity: 1;
+}
+
+.vol-fill {
+  width: 62%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8b7cff, #4ad3c4);
+}
+
+.side-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  margin: 2px 10px 10px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-2);
+}
+.side-back:hover { background: var(--bg-2); color: var(--text); }
+.side-back-arrow { font-size: 17px; line-height: 1; }
+
+.roam-toggle.on {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ── 漫游态 ─────────────────────────────── */
+.playbar.is-roam .track-fill {
+  background: linear-gradient(90deg, #8b7cff, #4ad3c4, #ff6c9e, #8b7cff);
+  background-size: 200% 100%;
+  animation: roam-flow 4.5s linear infinite;
+}
+
+@keyframes roam-flow {
+  to { background-position: -200% 0; }
+}
+
+
+.now-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.now-link:hover .now-title { color: #fff; }
+
+.now-roam {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: #bdb4ff;
+}
+
+/* ── 侧栏细节 ───────────────────────────── */
+.side-item { position: relative; }
+
+.side-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.side-roam.live { color: #cfc8ff; }
+.side-roam.live .side-ico { color: var(--accent); }
+
+.side-dot {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(139, 124, 255, 0.8);
+}
+
+/* ── 搜索浮层（Ctrl K 唤出，居中一块面板） ─────── */
+.search-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 4, 7, 0.46);
+  backdrop-filter: blur(3px);
+}
+
+.search-palette {
+  position: fixed;
+  z-index: 61;
+  left: 50%;
+  top: 15vh;
+  transform: translateX(-50%);
+  width: min(680px, calc(100vw - 64px));
+  min-height: 236px;
+  max-height: 68vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--line-2);
+  background: rgba(11, 11, 16, 0.94);
+  backdrop-filter: blur(30px) saturate(1.5);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.sp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  height: 58px;
+  padding: 0 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: var(--text-3);
+}
+
+.sp-head input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+.sp-head input::placeholder { color: var(--text-3); }
+
+.sp-esc {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+
+.sp-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 6px 6px;
+}
+
+/* 空态别缩成一条：面板有最小高度，提示就让它落在视觉中心附近 */
+.sp-blank { padding: 62px 12px; }
+
+/* 分类页签在面板里通栏，不吃 body 的 6px 内边距 */
+.search-palette .sp-tabs {
+  margin: -8px -6px 6px;
+  padding: 2px 10px 0;
+  gap: 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* 浮层里不用胶囊：一排紫底小药丸压在输入框下面太吵，改成底部一条短横线 */
+.search-palette .sp-tab {
+  position: relative;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 0;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.search-palette .sp-tab:hover { color: var(--text-2); }
+
+.search-palette .sp-tab.on {
+  color: #fff;
+  background: none;
+}
+
+.search-palette .sp-tab.on::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.sp-foot {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 14px;
+  padding: 10px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.sp-foot kbd {
+  display: inline-block;
+  min-width: 17px;
+  margin-right: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 10px;
+  text-align: center;
+}
+.sp-note {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.sp-row:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.sp-row:focus .sp-title {
+  color: #fff;
+}
+
+.sp-history {
+  padding: 8px;
+}
+
+.sp-h-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 8px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.sp-h-clear {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.sp-h-clear:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.sp-h-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sp-h-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sp-h-word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-more {
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 12px;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: none;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.sp-more:hover {
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sp-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.sp-row:hover { background: rgba(255, 255, 255, 0.07); }
+
+.sp-cover {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex: 0 0 auto;
+  background: var(--bg-3);
+}
+.sp-cover img,
+.sp-cover-fallback { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.sp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sp-title {
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-artist {
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-src {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.sp-dur {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 漫游中的小点会呼吸 */
+.side-dot { animation: side-pulse 2.4s ease-in-out infinite; }
+
+@keyframes side-pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(139, 124, 255, 0.5); }
+  50% { opacity: 0.65; box-shadow: 0 0 0 4px rgba(139, 124, 255, 0); }
+}
+
+.heart-btn.on { color: #ff6c9e; }
+.heart-btn.on svg { fill: currentColor; }
+
+.now-src.roam {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(74, 211, 196, 0.13);
+  color: #8fe8dd;
+}
+
+/* ── 队列浮层 */
+.queue-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 34;
+}
+
+.queue-pop {
+  position: fixed;
+  right: 14px;
+  bottom: 88px;
+  z-index: 35;
+  width: 322px;
+  max-height: min(62vh, 520px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  background: rgba(11, 11, 16, 0.94);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(22px);
+  overflow: hidden;
+}
+
+.queue-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.queue-title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.queue-count {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.queue-close {
+  margin-left: auto;
+}
+
+.queue-clear {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.queue-clear:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-1);
+}
+
+.queue-empty {
+  padding: 26px 14px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.queue-list {
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.queue-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.queue-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.queue-row.on {
+  background: rgba(139, 124, 255, 0.14);
+}
+
+.queue-idx {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.queue-row.on .queue-idx {
+  color: var(--accent);
+}
+
+.queue-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.queue-name {
+  font-size: 12.5px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-row.on .queue-name {
+  color: #cfc7ff;
+}
+
+.queue-sub {
+  font-size: 11px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-dur {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.queue-playing {
+  position: absolute;
+  left: 4px;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.icon-btn.on-accent {
+  color: var(--accent);
+}
+
+.icon-btn.on-accent:hover {
+  background: var(--accent-soft);
+}
+
+.tr-like.on {
+  color: #ff6c9e;
+}
+
+.icon-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.icon-btn:disabled:hover {
+  background: transparent;
+  color: inherit;
+}
+
+/* ── 一次性提示 ─────────────────────────── */
+/* 一句话提示：右下贴播放条，一句话加一个动作，不带装饰。 */
+.notice {
+  position: fixed;
+  right: 18px;
+  bottom: calc(var(--playbar-h) + 16px);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(13, 13, 19, 0.96);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  animation: notice-in 180ms ease-out;
+}
+.notice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-1);
+}
+.notice-act {
+  flex: none;
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-1);
+  font-size: 12px;
+  cursor: pointer;
+}
+.notice-act:hover {
+  border-color: rgba(139, 124, 255, 0.5);
+  background: rgba(139, 124, 255, 0.16);
+  color: #ded9ff;
+}
+@keyframes notice-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* 单曲循环：循环图标右下角带个 1，不用另找一个图标。 */
+.repeat-btn { position: relative; }
+.repeat-btn.one::after {
+  content: "1";
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+}
+
+/*
+ * 播放页是沉浸页：侧栏与播放条整条收走，这一页自己给进度与播放键。
+ * 底栏留着的话，同一排控制会出现两次，页面上也没有地方放歌词。
+ */
+.app.is-now .sidebar,
+.app.is-now .playbar { display: none; }
+
+.app.is-now .main {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  padding-top: var(--topbar-inset);
+  background: none;
+}
+
+.app.is-now .topbar { left: 0; }
+
+
+/* 搜索面板的分类：歌曲 / 歌手 / 专辑 */
+.sp-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sp-tab {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-2);
+  transition: color 0.15s, background 0.15s;
+}
+
+.sp-tab:hover { color: var(--text); }
+
+.sp-tab.on {
+  color: #ddd8ff;
+  background: var(--accent-soft);
+}
+
+.sp-cover.round { border-radius: 50%; }
+
+/*
+ * 试听片段的小标。上游只给 30 秒的时候得让用户先知道，
+ * 否则放着放着自己停了，看起来像播放器坏了。
+ */
+.pb-trial {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  margin-right: 4px;
+  padding: 0 6px;
+  border: 1px solid rgba(217, 164, 65, 0.55);
+  border-radius: 9px;
+  background: rgba(217, 164, 65, 0.1);
+  color: #d9a441;
+  font-size: 10px;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* 播放条上的音质档：字号与时间一致，但比时间更暗，不抢戏 */
+.pb-quality {
+  margin-right: 2px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-3);
+  font-size: 10.5px;
+  letter-spacing: .2px;
+  white-space: nowrap;
+}
+
+
+/* ── 一层纸：整窗只有一个纸层，四块面全部透明 ─────────────────────────────
+ * 旧版就是这么做的：壁纸之上盖一层纸（--wp-glass），侧栏 / 内容 / 播放条
+ * 都用同一张纸，靠 1px 线分区；每块面各自给底色会把壁纸切成几个矩形。
+ */
+.paper {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: rgba(8, 8, 12, 0.46);
+}
+.sidebar,
+.main,
+.playbar {
+  background: transparent;
+}
+.playbar {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  backdrop-filter: none;
+}
+.hero {
+  background:
+    linear-gradient(110deg, rgba(139, 124, 255, 0.07), rgba(74, 211, 196, 0.03) 55%, transparent),
+    rgba(255, 255, 255, 0.055);
+}
+.quick,
+.panel,
+.acct-card,
+.detail-lyrics {
+  background: rgba(255, 255, 255, 0.055);
+  backdrop-filter: none;
+}
+.tracks { background: rgba(255, 255, 255, 0.03); backdrop-filter: none; }
+.chip { background: rgba(255, 255, 255, 0.05); }
+.local-dir { background: rgba(255, 255, 255, 0.04); }
+.quick:hover { background: rgba(255, 255, 255, 0.075); }
+
+/* 对话框：深色面板 + 遮罩。不用系统弹窗，样式与全站一致。 */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.modal-panel {
+  width: min(420px, calc(100vw - 48px));
+  padding: 20px 22px 18px;
+  border-radius: 14px;
+  background: #0d0d13;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.modal-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+.modal-x {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 1;
+}
+.modal-x:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.modal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.modal-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 13.5px;
+  outline: none;
+}
+.modal-input:focus {
+  border-color: rgba(139, 124, 255, 0.6);
+}
+.modal-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+.modal-ok {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: #fff;
+  color: #111;
+  font-size: 13px;
+  font-weight: 600;
+}
+.modal-ok:disabled {
+  opacity: 0.45;
+}
+/* 清理垃圾：一行一项，左边勾、中间名字与说明、右边体积。 */
+.junk-list {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 10px;
+  max-height: 300px;
+  overflow: auto;
+}
+.junk-row {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.junk-row:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+.junk-row.empty {
+  opacity: 0.42;
+  cursor: default;
+}
+.junk-row.empty:hover {
+  background: none;
+}
+.junk-row input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.junk-name {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text);
+}
+.junk-hint {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.junk-size {
+  font-size: 12.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.junk-total {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.junk-scanning {
+  padding: 26px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.junk-msg {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.055);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.lib-void-acts {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+/* 歌曲右键菜单与「加入歌单」选择。 */
+.menu-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+}
+.ctx-menu {
+  position: fixed;
+  z-index: 96;
+  min-width: 176px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #16161d;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+.ctx-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+  text-align: left;
+}
+.ctx-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+.ctx-item:disabled {
+  opacity: 0.5;
+}
+.pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow: auto;
+}
+.pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--text-2);
+  text-align: left;
+}
+.pick-row:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+.pick-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pick-count {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* 播放条音质：点一下换档，向上弹菜单。 */
+.pb-quality-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+button.pb-quality {
+  border: 0;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+
+button.pb-quality:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-2);
+}
+
+.q-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+}
+
+.q-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 96;
+  width: 188px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #16161d;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+.q-head {
+  margin: 2px 6px 6px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.q-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.q-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.q-item.on {
+  background: rgba(139, 124, 255, 0.16);
+  color: #fff;
+}
+
+.q-name {
+  font-weight: 500;
+}
+
+.q-note {
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+
+.q-item.on .q-note {
+  color: rgba(200, 194, 255, 0.8);
+}
+
+.q-foot {
+  margin: 6px 6px 2px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}

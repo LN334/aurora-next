@@ -1,0 +1,672 @@
+/* ── 播放页 ─────────────────────────────── */
+/*
+ * 版面用一条共用宽度拉齐：顶上那颗返回钮、中间封面与歌词、底下进度条，
+ * 右端必须落在同一条竖线上。原来内容限宽 1140 居中、进度条却按窗口内缩 44，
+ * 宽窗口下进度条比歌词长出半截，看着就是没对齐。
+ * 内缩交给这条变量，容器自己不再写 padding——三块各写一套必然走样。
+ */
+.now-page {
+  --np-w: min(1120px, 100% - 88px);
+  /*
+   * 封面也要跟着窗口高度缩。原来死钉 340，矮窗口下左栏（封面+标题+喜欢）
+   * 撑破 .np-body，喜欢键会压到进度条那行上去——1366×768 的笔记本最常见。
+   */
+  --np-cover: min(340px, max(180px, calc(100vh - 420px)));
+  position: relative;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 0 18px;
+  overflow: hidden;
+}
+
+.np-glow {
+  position: absolute;
+  inset: -20% -10% 0;
+  pointer-events: none;
+  background:
+    radial-gradient(44% 44% at 34% 48%, hsl(var(--np-hue) 66% 44% / 0.34), transparent 70%),
+    radial-gradient(36% 40% at 74% 34%, hsl(calc(var(--np-hue) + 60) 62% 44% / 0.2), transparent 72%);
+  filter: blur(48px);
+  transition: background 400ms ease;
+}
+
+.now-page.is-roam .np-glow {
+  background:
+    radial-gradient(50% 46% at 34% 48%, hsl(var(--np-hue) 78% 48% / 0.46), transparent 70%),
+    radial-gradient(40% 44% at 76% 30%, hsl(calc(var(--np-hue) + 70) 72% 48% / 0.26), transparent 72%);
+}
+
+.np-top {
+  position: relative;
+  z-index: 1;
+  width: var(--np-w);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+
+/*
+ * 播放页左上角的返回键：常显。
+ * 原来这里是一行 12.5px 的暗灰字，藏在版面里没人看见（用户原话是「播放页没有返回」）。
+ * 换成玻璃圆钮，一眼能认出是走人的。
+ */
+.np-back {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-left: -6px;
+  border-radius: 50%;
+  color: var(--text-2);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+  transition: background 140ms, color 140ms, transform 140ms;
+}
+.np-back:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(1.04);
+}
+.np-back:active { transform: scale(0.97); }
+
+.np-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.np-tag.on {
+  border-color: rgba(139, 124, 255, 0.4);
+  background: var(--accent-soft);
+  color: #cfc8ff;
+}
+
+/*
+ * 封面列按内容定宽，不再写死 380 再塞一张 340 的图——
+ * 那 40px 余量让整块垂直居中时上下各空一条，看着像没对齐。
+ */
+.np-body {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  width: var(--np-w);
+  margin: 0 auto;
+  padding: 8px 0 10px;
+  display: grid;
+  grid-template-columns: minmax(0, var(--np-cover)) minmax(0, 1fr);
+  gap: 60px;
+  align-items: center;
+}
+
+/*
+ * 尺寸钉在 cover-wrap 上：Cover 组件把它写成了内联的 width/height = size，
+ * 只改里面那层 .cover 的话，外框仍是 340，窄窗口下会撑破列宽。
+ */
+.np-cover .cover-wrap {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+}
+
+.np-cover .cover {
+  width: 100%;
+  height: 100%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 32px 80px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.np-meta { margin-top: 30px; }
+
+.np-title {
+  text-shadow: 0 1px 18px rgba(0, 0, 0, 0.55);
+  font-size: 30px;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+}
+
+.np-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: rgba(244, 244, 248, 0.66);
+  text-shadow: 0 0 20px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.np-dot { opacity: 0.5; }
+
+.np-src { display: inline-flex; align-items: center; gap: 5px; }
+
+.np-lyrics {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
+}
+
+/*
+ * 整叠顶边落在线「中线减去半行」处，当前行因此正对着这一栏的中线，
+ * 与左栏封面块同高。原来顶边直接压在中线上，当前行整天沉下去半行，
+ * 加上字号偏小，看着像缩在屏幕正中。
+ */
+.np-lines {
+  position: absolute;
+  top: calc(50% - 37px);
+  left: 150px;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  transition: transform 620ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+
+/*
+ * 一行 = 60px，当前行唱到哪就亮到哪：底色是暗的，亮色由 `--sweep` 决定宽度，
+ * 两层靠 background-clip: text 叠在同一段文字上。这样字是一整行排好的，
+ * 不会因为逐字拆分而抖。
+ */
+.np-line {
+  width: 100%;
+  height: 74px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  font-size: 24px;
+  line-height: 1.3;
+  color: rgba(244, 244, 248, 0.4);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.62);
+  /*
+   * 离画面中心几行，由行内 style 写进来（0 = 正中被钉住/正在唱的那句）。
+   * 「近大远小、近亮远暗」这套是从舞台版搬来的：翻到哪一句，那一句自然
+   * 就是全场唯一的焦点，不用再给翻看行补框、补游标。
+   */
+  --far: 4;
+  transform: scale(clamp(0.86, calc(1 - var(--far) * 0.045), 1));
+  opacity: clamp(0.4, calc(1 - var(--far) * 0.15), 1);
+  transition: color 260ms ease, transform 320ms ease, opacity 320ms ease;
+  transform-origin: left center;
+}
+
+.np-line.on {
+  /* 正在唱的那句仍比旁行大半号；它被翻远时也随 --far 一起缩小。 */
+  transform: scale(calc(1.04 - var(--far) * 0.03));
+  opacity: clamp(0.6, calc(1 - var(--far) * 0.12), 1);
+  font-weight: 600;
+}
+
+/*
+ * 手动翻看时被钉在正中的那一句。
+ *
+ * 它不画框、不画线，只把字提到接近纯白：中心 + 满尺寸 + 最亮，三件事加在
+ * 一起已经够说明「你停在这里」。正在唱的那句另有逐字点亮，两者不会混。
+ */
+.np-line.focus {
+  opacity: 1;
+}
+
+.np-line.focus .np-base { color: rgba(244, 244, 248, 0.97); }
+.np-line.focus .np-trans { color: rgba(244, 244, 248, 0.55); }
+
+/* 鼠标指到哪句哪句提亮一点：点它就跳过去，先给个能落脚的反馈。 */
+.np-line:not(.on):not(.focus):hover { opacity: 1; }
+.np-line:not(.on):not(.focus):hover .np-base { color: rgba(244, 244, 248, 0.86); }
+
+/*
+ * 唱到哪儿亮到哪儿：一层暗字打底，亮色用 background-clip 盖在同一段文字上。
+ * 渐变必须落在内层 span 上——button 自己的 background-clip: text 在 Chromium
+ * 里不生效，颜色会整行透明看不见。
+ */
+/*
+ * 主文一行，译文一行小字。两行加起来仍在 60px 的槽里，不会顶到下一句：
+ * 主文 19px × 1.3 ≈ 25，译文 12px × 1.35 ≈ 16。
+ */
+.np-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  max-width: 100%;
+}
+
+.np-main {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 译文只占一行：跨行的长注释会把当前行总高顶出槽外。 */
+.np-trans {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: rgba(244, 244, 248, calc(0.34 - var(--far) * 0.06));
+  transition: color 260ms ease;
+}
+
+.np-line.on .np-trans { color: rgba(244, 244, 248, 0.62); }
+
+/* 字色也跟 --far 走：正中 0.62，往外每行暗一档，最远 0.22。 */
+.np-base {
+  color: rgba(244, 244, 248, calc(0.62 - var(--far) * 0.1));
+}
+
+.np-line.on .np-base { color: rgba(244, 244, 248, 0.68); }
+.np-line.past .np-base { color: rgba(244, 244, 248, calc(0.48 - var(--far) * 0.1)); }
+
+/*
+ * 「唱到哪儿亮到哪儿」用两层同字叠加 + clip-path 裁切实现。
+ * 曾试过 background-clip: text，在 Chromium 的 button/span 里时灵时不灵，
+ * 表现是整行透明或整行不亮，换成裁切层后稳定。
+ */
+.np-fill {
+  position: absolute;
+  inset: 0;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  clip-path: inset(0 calc(100% - var(--sweep, 0%)) 0 0);
+  /*
+   * 这里原来每个字一份 drop-shadow：逐字点亮时每帧都有 13 个带滤镜的元素在
+   * 重算，主线程和合成器都被拖住。阴影由 .np-line 的 text-shadow 继承下来，
+   * 亮字照样有衬底，删掉这一层肉眼几乎看不出差别。
+   */
+}
+
+/*
+ * 当前行逐字亮：每个字一个定位盒，亮层按 --sweep 从字左裁到字右。
+ * 整行裁切在逐字来源上会把字间空白一起扫过，长句看起来是匀速擦除而不是逐字。
+ * 字内保留 pre 宽度：西文的词间空格不能塌。
+ */
+.np-glyph {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+}
+
+.np-glyph .np-fill { white-space: pre; }
+
+/*
+ * 逐字点亮交给 CSS 动画自己跑。
+ *
+ * 原来是每 32ms 由 React 把 --sweep 写进 style，亮字一格一格地跳；
+ * 现在行一开口就把「这一个字要亮多久、已经过去多久」写成时长与负延迟，
+ * 剩下交给样式引擎按帧插值——画面是连续擦亮的，主线程也不再每帧写 DOM。
+ * 负延迟是往前跳（这个字已经唱过了），正延迟是还没轮到它（保持不亮）。
+ */
+.np-fill.live {
+  clip-path: inset(0 100% 0 0);
+  animation: np-sweep var(--sw-dur, 0.4s) linear var(--sw-delay, 0s) both;
+}
+
+@keyframes np-sweep {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@media (max-width: 1240px) {
+  .now-page { --np-w: calc(100% - 64px); --np-cover: min(300px, max(160px, calc(100vh - 400px))); }
+  .np-body { grid-template-columns: minmax(0, var(--np-cover)) minmax(0, 1fr); gap: 44px; }
+}
+
+/* ── 漫游：封面外两圈信号波 */
+.np-cover { position: relative; }
+
+.np-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  pointer-events: none;
+}
+
+.np-ring.a {
+  box-shadow: 0 0 30px 2px rgba(139, 124, 255, 0.4);
+  animation: np-ring 3.8s ease-out infinite;
+}
+
+.np-ring.b {
+  box-shadow: 0 0 30px 2px rgba(74, 211, 196, 0.3);
+  animation: np-ring 3.8s ease-out infinite 1.9s;
+}
+
+@keyframes np-ring {
+  0% { transform: scale(1); opacity: 0.5; }
+  70% { opacity: 0.08; }
+  100% { transform: scale(1.075); opacity: 0; }
+}
+
+.np-tag.on {
+  color: #cfc8ff;
+  background: rgba(139, 124, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(139, 124, 255, 0.4);
+}
+
+/* ── 漫游里的两颗口味键 */
+.np-rec {
+  display: flex;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.np-rec-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  color: var(--text-2);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.np-rec-btn.reject:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.np-rec-btn.keep:hover {
+  color: #ff9ec1;
+  background: rgba(255, 108, 158, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 108, 158, 0.4);
+}
+
+.np-rec-btn.keep.on {
+  color: #ff6c9e;
+  background: rgba(255, 108, 158, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 108, 158, 0.5);
+}
+
+.np-rec-btn.keep.on svg { fill: currentColor; }
+
+/* ── 漫游：背景光缓慢漂移 */
+.now-page.is-roam .np-glow {
+  animation: np-drift 18s ease-in-out infinite alternate;
+}
+
+@keyframes np-drift {
+  from { transform: translate3d(-2%, -1%, 0) scale(1.02); }
+  to { transform: translate3d(2%, 2%, 0) scale(1.08); }
+}
+
+.np-empty {
+  position: absolute;
+  right: 60px;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 360px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+/* 播放页里的歌手 / 专辑名：和详情页一样能点 */
+.np-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+  transition: color 120ms, border-color 120ms;
+}
+
+.np-link:hover {
+  color: var(--accent);
+}
+
+.np-time { margin-left: 4px; font-size: 12px; color: rgba(244, 244, 248, 0.5); }
+
+.np-nolyric { margin: 0; font-size: 13px; color: var(--text-3); }
+
+/* 非漫游时只有「喜欢」，间距不需要那么大 */
+.np-rec { align-items: center; }
+
+/* ── 播放页自己的控制区（底栏在这一页是收走的） ── */
+.np-foot {
+  position: relative;
+  z-index: 1;
+  width: var(--np-w);
+  margin: auto auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 18px;
+}
+
+/* 进度一行：时间贴左、条子撑满、时长贴右，两端都跟内容边对齐。 */
+.np-bar-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.np-bar-row .np-time {
+  margin: 0;
+  min-width: 42px;
+  font-size: 12px;
+  color: rgba(244, 244, 248, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.np-bar-row .np-time:last-child { text-align: right; }
+
+.np-bar {
+  position: relative;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.np-bar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.np-bar-fill {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8b7cff, #4ad3c4 55%, #ff6c9e);
+  will-change: width;
+}
+
+.np-bar-dot {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(139, 124, 255, 0.24);
+  will-change: left;
+  transition: transform 120ms ease;
+}
+
+.np-bar.is-scrub .np-bar-dot { transform: scale(1.25); }
+
+/* 悬停/拖动时贴指针的目标时间；pointer-events 关掉，否则气泡一出现指针就算离开条子。 */
+.np-tip {
+  position: absolute;
+  bottom: 20px;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(16, 16, 20, 0.94);
+  color: rgba(244, 244, 248, 0.94);
+  font-size: 11.5px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+/*
+ * 工具行三分：1fr / auto / 1fr。
+ * 中间那格按内容定宽、左右各占等分，播放键因此永远坐在窗口正中心，
+ * 左挂几颗右挂几颗都不挪地方。旧版曾用绝对定位 + 居中位移，
+ * 两侧键数一变就偏，注释里还留着那回的教训。
+ */
+.np-acts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  height: 48px;
+}
+
+.np-acts-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.np-acts-side--end { justify-content: flex-end; }
+
+.np-transport {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/*
+ * 音质菜单在这页得改向左展开。
+ * 底栏那颗胶囊贴着右下角，right:0 往上弹正合适；搬到播放页左组最左之后，
+ * 同一个 right:0 会让菜单从窗口左边伸出去——窄窗口下标题栏那几档直接被裁掉。
+ */
+.np-acts .q-menu {
+  left: 0;
+  right: auto;
+}
+
+/* 音质档在底栏是 10.5px 的小胶囊，这一页要跟工具行一起抬到 12px。 */
+.np-acts .pb-quality {
+  margin-right: 0;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 26px;
+}
+
+
+/*
+ * 播放页是沉浸页：壁纸在这里被压暗打散，只当氛围，不能跟歌词抢字。
+ * 首页/设置仍用原壁纸，所以规则挂 .app.is-now 下。
+ */
+.app.is-now .wallpaper-media {
+  filter: brightness(0.46) blur(38px) saturate(1.2);
+  transform: scale(1.16);
+}
+
+.app.is-now .wallpaper-fallback {
+  opacity: 0.42;
+  filter: blur(60px) saturate(1.3);
+}
+
+.app.is-now .wallpaper-veil {
+  background: linear-gradient(180deg, rgba(6, 6, 9, 0.72), rgba(6, 6, 9, 0.9));
+  opacity: 1;
+}
+
+/* 控制区贴底，中间那段空白留给歌词呼吸（margin: auto auto 0 已在上面给了） */
+
+/* 倍速：数字要等宽，切档时宽度不跳 */
+.rate-btn {
+  flex: none;
+  min-width: 42px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color .14s ease, background .14s ease;
+}
+.rate-btn:hover { color: var(--text); background: rgba(255,255,255,.06); }
+
+/* 歌词可以滚轮翻、拖动翻，翻走之后给一条回程。 */
+.np-lyrics { touch-action: pan-y; cursor: grab; }
+.np-lyrics.is-drag { cursor: grabbing; }
+.np-lyrics.is-drag .np-line { cursor: grabbing; }
+
+.np-back-pos {
+  margin-left: 2px;
+  color: rgba(244, 244, 248, 0.42);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+
+.np-back-live {
+  position: absolute;
+  right: 0;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(18, 18, 26, 0.86);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: background 140ms, border-color 140ms;
+}
+.np-back-live:hover { background: rgba(30, 30, 42, 0.92); border-color: rgba(255, 255, 255, 0.32); }
+
+.np-artist { display: inline-flex; align-items: baseline; gap: 4px; }
+.np-artist .np-link { font-weight: 560; color: rgba(244, 244, 248, 0.92); }

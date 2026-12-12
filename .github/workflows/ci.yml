@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    env:
+      # 只做类型检查、单测与前端构建，不需要 Electron 二进制
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+      # 也用不到酷狗接口服务的依赖
+      AURORA_SKIP_VENDOR: 1
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          # 跟着开发机走：Node 24 自带 npm 11。Dependabot 也用新版 npm 写 lock，
+          # 用 Node 22（npm 10）读时会报缺 minimatch@3.1.5 这类条目，npm ci 直接 EUSAGE。
+          node-version: 24
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 类型检查
+        run: npm run typecheck
+
+      - name: 单元测试
+        run: npm test
+
+      - name: 前端构建
+        run: npm run build

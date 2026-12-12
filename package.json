@@ -1,0 +1,116 @@
+{
+  "name": "aurora-player",
+  "private": true,
+  "version": "0.1.0",
+  "description": "四家平台的音乐客户端：同曲合并、按音源优先级播放",
+  "author": "Aurora contributors",
+  "license": "MIT",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "build:smtc": "node scripts/build-smtc.cjs",
+    "dev": "npm run build:smtc && npm run build:electron && concurrently -k -n vite,electron -c cyan,magenta \"vite\" \"wait-on tcp:127.0.0.1:5173 && electron . --dev\"",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build": "npm run build:electron && vite build",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc -p tsconfig.electron.json --noEmit && tsc -p tsconfig.json",
+    "test": "node --test tests/*.test.ts",
+    "vendor:deps": "node scripts/vendor-deps.cjs",
+    "dist": "npm run vendor:deps && npm run build:smtc && npm run build && electron-builder --win",
+    "postinstall": "patch-package && node scripts/vendor-deps.cjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "electron": "^45.6.2",
+    "electron-builder": "^26.0.12",
+    "patch-package": "^8.0.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "wait-on": "^9.5.1",
+    "zustand": "^5.0.0"
+  },
+  "dependencies": {
+    "@neteasecloudmusicapienhanced/api": "^4.42.0",
+    "@yakult-green-tea/qq-music-api": "^3.3.9",
+    "music-metadata": "^13.2.0",
+    "qishui-music-api": "^0.2.2",
+    "webwallgl": "^3.2.0"
+  },
+  "overrides": {
+    "tar": "^8.1.7",
+    "basic-ftp": "^6.2.6",
+    "@electron/asar": "^4.3.4",
+    "app-builder-lib": {
+      "minimatch": "^11.0.12"
+    }
+  },
+  "build": {
+    "appId": "com.aurora.player",
+    "productName": "Aurora",
+    "copyright": "Copyright © 2026 LN334",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "assets/**/*",
+      "dist/**/*",
+      "dist-electron/**/*",
+      "build/icon.png",
+      "package.json",
+      "!**/*.map",
+      "!**/*.ts",
+      "!**/*.md"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/@yakult-green-tea/qq-music-api/**"
+    ],
+    "afterPack": "scripts/after-pack.cjs",
+    "extraResources": [
+      {
+        "from": "vendor/KuGouMusicApi",
+        "to": "KuGouMusicApi"
+      },
+      {
+        "from": "native/smtc/publish",
+        "to": "smtc"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-Setup.${ext}"
+    },
+    "nsis": {
+      "include": "build/installer-custom.nsh",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Aurora",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "language": "2052"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/LN334/aurora-next/releases/latest/download"
+      }
+    ]
+  }
+}
