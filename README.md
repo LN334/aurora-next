@@ -1,6 +1,6 @@
 # Aurora
 
-[English](README.en.md)
+**简体中文** · [English](README.en.md)
 
 <p align="center"><img src="build/icon.png" width="104" height="104" alt="Aurora"></p>
 
