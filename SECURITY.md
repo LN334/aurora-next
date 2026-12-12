@@ -1,8 +1,8 @@
 # 安全策略
 
-Aurora 是本地运行的 Windows 桌面播放器，没有服务端。本文说明支持范围、漏洞报告渠道，以及实现层面已经做的与有意未做的安全取舍。
+**简体中文** · [English](SECURITY.en.md)
 
-**English readers:** this project's security policy is maintained in Chinese. Report vulnerabilities privately through this repository's **Security** tab → **Report a vulnerability**.
+Aurora 是本地运行的 Windows 桌面播放器，没有服务端。本文说明支持范围、漏洞报告渠道，以及实现层面已经做的与有意未做的安全取舍。
 
 ## 支持的版本
 

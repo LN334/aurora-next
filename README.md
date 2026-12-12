@@ -1,5 +1,7 @@
 # Aurora · 极光
 
+[English](README.en.md)
+
 <p align="center"><img src="build/icon.png" width="104" height="104" alt="Aurora"></p>
 
 <p align="center">音乐播放器，将多个平台的曲库合成一份</p>

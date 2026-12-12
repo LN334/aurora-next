@@ -1,5 +1,7 @@
 # 参与开发
 
+**简体中文** · [English](CONTRIBUTING.en.md)
+
 ## 环境
 
 Windows 10 / 11，Node.js 24 或更新版本（CI 用 24；Node 22 自带的 npm 10 读不了现有 lock）。国内网络建议在项目根目录建 `.npmrc`：

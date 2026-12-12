@@ -1,5 +1,7 @@
 # Aurora
 
+[简体中文](README.md)
+
 <p align="center"><img src="build/icon.png" width="104" height="104" alt="Aurora"></p>
 
 <p align="center">A Windows desktop music player. Four online platforms and local folders, merged into one library.</p>
@@ -105,7 +107,7 @@ Search and streaming themselves still contact platform servers; the list above d
 
 ## Security
 
-Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Do not disclose exploitable details in a public issue. Known risks — an unsigned installer and third-party reverse-engineered APIs — are listed there as well.
+Report vulnerabilities privately as described in the [security policy](SECURITY.en.md). Do not disclose exploitable details in a public issue. Known risks — an unsigned installer and third-party reverse-engineered APIs — are listed there as well.
 
 ## Development
 
