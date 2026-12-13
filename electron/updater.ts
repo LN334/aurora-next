@@ -425,7 +425,23 @@ async function check(): Promise<UpdateState> {
   return state;
 }
 
+let busy = false;
+
 async function download(): Promise<UpdateState> {
+  if (busy) {
+    boot("update: download already running, ignore");
+    return state;
+  }
+  busy = true;
+  try {
+    return await pullUpdate();
+  } finally {
+    busy = false;
+  }
+}
+
+/** 真正的下载流程。连点两次会并发出两个写流踩同一个 .part，所以只从 download() 进。 */
+async function pullUpdate(): Promise<UpdateState> {
   if (state.status !== "available" || !foundRef) return state;
   const found = foundRef;
   const dest = join(cacheDir(), found.manifest.url);
