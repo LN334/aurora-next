@@ -575,7 +575,8 @@ function About() {
       case "ready":
         return upd.version + " 已就绪，重启后安装";
       case "manual":
-        return upd.version + " 是新仓库的起点，旧版本不会再自动升级";
+        /* 只有远端 tag 比当前版本更早才会走到这里（比如装的是预发布版）。 */
+        return upd.version + " 比当前版本更早，请到发布页确认";
       case "error":
         return upd.message;
       default:
@@ -621,16 +622,6 @@ function About() {
 
       <section className="panel">
         <div className="panel-title">更新</div>
-        <div className="upd-row">
-          <span className="upd-status">项目重构：新版迁到 aurora-next，旧版本不再自动升级</span>
-          <button
-            className="ghost-btn"
-            data-act="new-release"
-            onClick={() => void window.aurora?.updater.openDownload()}
-          >
-            下载新版
-          </button>
-        </div>
         <div className="upd-row">
           <span className="upd-status">{label}</span>
           <button
