@@ -19,12 +19,12 @@
     "postinstall": "patch-package && node scripts/vendor-deps.cjs"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
-    "electron": "^45.6.2",
+    "electron": "^45.7.0",
     "electron-builder": "^26.0.12",
     "patch-package": "^8.0.1",
     "react": "^19.0.0",
@@ -37,7 +37,7 @@
   "dependencies": {
     "@neteasecloudmusicapienhanced/api": "^4.42.0",
     "@yakult-green-tea/qq-music-api": "^3.3.9",
-    "music-metadata": "^13.2.0",
+    "music-metadata": "^13.2.2",
     "qishui-music-api": "^0.2.2",
     "webwallgl": "^3.2.0"
   },
