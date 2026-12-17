@@ -27,19 +27,28 @@ export function useLyrics(track: Track): {
     setInstrumental(false);
 
     /*
-     * 只有 "provider:nativeId" 的曲目才问得到歌词；
+     * 本机歌走 "local" 通道（nativeId 是带盘符的路径，冒号切不得）；
+     * 在线歌只有 "provider:nativeId" 的才问得到歌词，
      * 占位曲与没有来源前缀的旧数据直接当无歌词。
      */
-    const parts = track.id.split(":");
-    if (parts.length !== 2) return;
+    let providerName: string;
+    let nativeId: string;
+    if (track.source === "local") {
+      providerName = "local";
+      nativeId = track.nativeId ?? "";
+    } else {
+      const parts = track.id.split(":");
+      if (parts.length !== 2) return;
+      [providerName, nativeId] = parts;
+    }
 
     let alive = true;
     setLoading(true);
     window.aurora?.provider
       .call<{ lrc: string | null; translation: string | null; instrumental?: boolean }>(
-        parts[0],
+        providerName,
         "lyrics",
-        [parts[1]],
+        [nativeId],
       )
       .then((res) => {
         if (!alive) return;
