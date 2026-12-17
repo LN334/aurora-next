@@ -84,7 +84,7 @@ export function PlaybackExtras() {
       <section className="panel">
         <div className="panel-title">播放细节<span className="panel-note">下次启动生效。</span></div>
 
-        <div className="switch-row">
+        <div className="field-row">
           <span className="switch-label">默认倍速</span>
         </div>
         <div className="seg">
@@ -179,36 +179,37 @@ export function StartSettings() {
 
   return (
     <>
-      <section className="panel">
-        <div className="panel-title">启动</div>
-
-        <div className="switch-row">
-          <span className="switch-label">开机时启动 Aurora</span>
-          <button
-            className={"switch" + (auto?.openAtLogin ? " on" : "")}
-            disabled={!auto?.supported}
-            onClick={() =>
-              void window.aurora?.app?.autostart?.(!auto?.openAtLogin).then(setAuto)
-            }
-          >
-            <span className="switch-knob" />
-          </button>
+      <div className="about-row">
+        <div className="about-label">
+          <span>启动</span>
+          <em>{auto?.supported ? "开机时自动打开 Aurora" : "开发版不可用。"}</em>
         </div>
-        {auto?.supported ? null : <div className="panel-desc">开发版不可用。</div>}
-      </section>
+        <button
+          className={"switch" + (auto?.openAtLogin ? " on" : "")}
+          disabled={!auto?.supported}
+          onClick={() =>
+            void window.aurora?.app?.autostart?.(!auto?.openAtLogin).then(setAuto)
+          }
+        >
+          <span className="switch-knob" />
+        </button>
+      </div>
 
-      <section className="panel">
-        <div className="panel-title">设置文件<span className="panel-note">仅含设置项，不含登录凭证与缓存。</span></div>
+      <div className="about-row">
+        <div className="about-label">
+          <span>设置文件</span>
+          <em>仅含设置项，不含登录凭证与缓存。</em>
+        </div>
         <div className="panel-actions">
-          <button className="btn ghost" onClick={() => void exportSettings()}>
+          <button className="btn" onClick={() => void exportSettings()}>
             导出设置
           </button>
-          <button className="btn ghost" onClick={() => void importSettings()}>
+          <button className="btn" onClick={() => void importSettings()}>
             导入设置
           </button>
         </div>
-        {note ? <div className="panel-desc">{note}</div> : null}
-      </section>
+      </div>
+      {note ? <div className="panel-desc">{note}</div> : null}
     </>
   );
 }

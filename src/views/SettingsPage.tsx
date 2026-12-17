@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWallpaper } from "../features/wallpaper/store";
 import { useSettings } from "../features/settings/store";
 import { useView } from "../app/view";
@@ -24,6 +24,13 @@ const ZOOM_LEVELS = [
   { value: 1.1, label: "110%" },
   { value: 1.2, label: "120%" },
   { value: 1.3, label: "130%" },
+];
+/** 与主进程 electron/settings.ts、src/features/player/crossfade.ts 的 CROSSFADE_SECONDS 一致。 */
+const CROSSFADE_OPTIONS = [
+  { value: 0, label: "关" },
+  { value: 3, label: "3 秒" },
+  { value: 6, label: "6 秒" },
+  { value: 10, label: "10 秒" },
 ];
 const KIND_TAG: Record<string, string> = { scene: "场景", video: "视频", web: "网页" };
 
@@ -69,7 +76,7 @@ function Appearance() {
             <button className="btn ghost" onClick={() => void refresh()}>
               重新读取
             </button>
-            <button className="btn" onClick={() => void addDir()}>
+            <button className="btn primary" onClick={() => void addDir()}>
               添加文件夹
             </button>
           </div>
@@ -295,11 +302,27 @@ function Playback() {
         </div>
 
         <div className="switch-row">
-          <span className="switch-label">连播时淡入淡出</span>
+          <span className="switch-label">连播交叉淡化</span>
+          <div className="seg">
+            {CROSSFADE_OPTIONS.map((item) => (
+              <button
+                key={item.value}
+                className={"seg-btn" + (value.crossfadeSec === item.value ? " on" : "")}
+                onClick={() => void patch({ crossfadeSec: item.value })}
+                aria-label={"交叉淡化 " + item.label}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="switch-row">
+          <span className="switch-label">加载失败时自动跳过下一首</span>
           <button
-            className={"switch" + (value.crossfade ? " on" : "")}
-            onClick={() => void patch({ crossfade: !value.crossfade })}
-            aria-label="连播时淡入淡出"
+            className={"switch" + (value.autoSkipUnplayable ? " on" : "")}
+            aria-label="加载失败时自动跳过下一首"
+            onClick={() => void patch({ autoSkipUnplayable: !value.autoSkipUnplayable })}
           >
             <span className="switch-knob" />
           </button>
@@ -315,7 +338,9 @@ function Playback() {
             <span className="switch-knob" />
           </button>
         </div>
+      </section>
 
+      <section className="panel">
         <div className="panel-title">界面</div>
         <div className="seg">
           {ZOOM_LEVELS.map((item) => (
@@ -559,7 +584,6 @@ function About() {
     void window.aurora.app.junkScan().then(setJunk);
   };
 
-  const busy = upd.status === "checking" || upd.status === "downloading";
   const label = (() => {
     switch (upd.status) {
       case "disabled":
@@ -569,38 +593,42 @@ function About() {
       case "latest":
         return "已是最新版本";
       case "available":
-        return "发现新版本 " + upd.version + (upd.size ? " · " + formatMb(upd.size) : "");
+        return "发现新版本 " + upd.version + (upd.size ? " · " + formatMb(upd.size) : "") + "，开始下载";
       case "downloading":
         return "正在下载 " + Math.round(upd.percent) + "%" + (upd.bps > 0 ? " · " + formatMb(upd.bps) + "/s" : "");
       case "ready":
-        return upd.version + " 已就绪，重启后安装";
+        return upd.version + " 已下载，重启后安装";
       case "manual":
         /* 只有远端 tag 比当前版本更早才会走到这里（比如装的是预发布版）。 */
         return upd.version + " 比当前版本更早，请到发布页确认";
       case "error":
         return upd.message;
       default:
-        return "尚未检查";
+        return "尚未检查更新";
     }
   })();
-
+  const busy = upd.status === "checking" || upd.status === "downloading";
   const act = () => {
+    if (upd.status === "manual") return void window.aurora?.updater.openDownload(upd.url);
     if (upd.status === "available") return void window.aurora?.updater.download();
     if (upd.status === "ready") return void window.aurora?.updater.install();
-    if (upd.status === "manual") return void window.aurora?.updater.openDownload(upd.url);
-    if (!busy) void window.aurora?.updater.check();
+    if (busy) return;
+    void window.aurora?.updater.check();
   };
   const actLabel =
     upd.status === "available"
       ? "下载更新"
       : upd.status === "ready"
-        ? "重启并安装"
-        : upd.status === "manual"
-          ? "去下载"
-          : upd.status === "error"
-            ? "重试"
+      ? "重启更新"
+      : upd.status === "manual"
+        ? "去下载"
+        : upd.status === "error"
+          ? "重试"
+          : busy
+            ? upd.status === "checking"
+              ? "检查中"
+              : "下载中"
             : "检查更新";
-
   return (
     <>
       <h1 className="page-title">Aurora</h1>
@@ -621,11 +649,13 @@ function About() {
       </section>
 
       <section className="panel">
-        <div className="panel-title">更新</div>
-        <div className="upd-row">
-          <span className="upd-status">{label}</span>
+        <div className="about-row">
+          <div className="about-label">
+            <span>更新</span>
+            <em>{label}</em>
+          </div>
           <button
-            className="ghost-btn"
+            className="btn"
             data-act="update"
             disabled={busy || upd.status === "disabled"}
             onClick={act}
@@ -644,12 +674,9 @@ function About() {
             </div>
           </>
         )}
-        {upd.status === "available" && upd.notes && (
-          <div className="upd-notes">{cleanNotes(upd.notes)}</div>
-        )}
+        {upd.status === "available" && upd.notes && <div className="upd-notes">{cleanNotes(upd.notes)}</div>}
+        <StartSettings />
       </section>
-
-      <StartSettings />
 
       <section className="panel">
         <div className="panel-title">存储</div>
@@ -657,6 +684,7 @@ function About() {
           <span className="cache-text">
             {storage ? "数据目录已用 " + formatMb(storage.totalBytes) : "正在读取用量"}
           </span>
+          <div className="panel-actions">
           <button className="ghost-btn" data-act="junk-open" onClick={openJunk}>
             清理垃圾
           </button>
@@ -671,6 +699,7 @@ function About() {
           >
             导出诊断
           </button>
+          </div>
         </div>
         {storage && (
           <div className="storage-list">
@@ -802,9 +831,16 @@ function Hotkeys() {
 
 export function SettingsPage() {
   const section = useView((s) => s.section);
+  const root = useRef<HTMLDivElement | null>(null);
+
+  /* 换分页把 .main 滚回顶部：滚动容器是共用的，切过去会停在上一个分页的中段。 */
+  useEffect(() => {
+    const scroller = root.current?.closest(".main");
+    if (scroller) scroller.scrollTop = 0;
+  }, [section]);
 
   return (
-    <div className="settings">
+    <div className="settings" ref={root}>
       <div className="settings-body">
         {section === "appearance" && <Appearance />}
         {section === "playback" && <Playback />}
