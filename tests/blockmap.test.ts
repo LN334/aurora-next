@@ -135,7 +135,9 @@ test("plan: 空 blockmap 出空计划", () => {
 const releaseDir = join(process.cwd(), "release");
 const exePath = join(releaseDir, "Aurora-0.1.0-Setup.exe");
 const blockmapPath = exePath + ".blockmap";
-const latestYmlPath = join(releaseDir, "latest.yml");
+/* 清单固定在夹具里：release/latest.yml 会被下一次打包覆盖成新版本，
+ * 而金标准 exe/blockmap 固定在 0.1.0，不能让两者版本漂移。 */
+const latestYmlPath = join(process.cwd(), "tests", "fixtures", "Aurora-0.1.0-latest.yml");
 const hasFixture = existsSync(exePath) && existsSync(blockmapPath) && existsSync(latestYmlPath);
 const gzReal: Uint8Array | null = hasFixture ? readFileSync(blockmapPath) : null;
 const exeSize = hasFixture ? statSync(exePath).size : 0;
