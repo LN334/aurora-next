@@ -38,6 +38,7 @@ internal static class SmtcHelper
     private static Form form;
     private static SystemMediaTransportControls smtc;
     private static StreamWriter output;
+    private static StreamReader input;
     private static readonly object outputLock = new object();
     private static readonly Dictionary<string, RandomAccessStreamReference> thumbCache =
         new Dictionary<string, RandomAccessStreamReference>(StringComparer.OrdinalIgnoreCase);
@@ -51,6 +52,9 @@ internal static class SmtcHelper
 
         output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
         output.AutoFlush = true;
+        /* 父进程按 UTF-8 写 JSON。不用 Console.ReadLine：它按控制台代码页（这里 936）解码，
+           中文歌名会变乱码，某些字节组合还会破坏 JSON 结构，元数据就整条丢掉。 */
+        input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
 
         // 隐藏窗只为一件事：给 SMTC 一个能跑消息泵的窗口线程。
         // 实测没有消息泵时 GetForWindow 能成功，但系统会话列表里根本不会出现这一项。
@@ -116,7 +120,7 @@ internal static class SmtcHelper
         try
         {
             string line;
-            while ((line = Console.ReadLine()) != null)
+            while ((line = input.ReadLine()) != null)
             {
                 if (line.Length == 0) continue;
                 Dictionary<string, object> message;
@@ -126,7 +130,7 @@ internal static class SmtcHelper
                 }
                 catch (Exception ex)
                 {
-                    Emit("{\"t\":\"error\",\"message\":" + Quote("bad json: " + ex.Message) + "}");
+                    Emit("{\"t\":\"error\",\"message\":" + Quote("bad json: " + ex.Message + " @" + (line.Length > 240 ? line.Substring(0, 240) : line)) + "}");
                     continue;
                 }
                 if (form != null && form.IsHandleCreated)

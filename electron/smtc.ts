@@ -153,7 +153,7 @@ async function pushState(raw: SmtcState): Promise<void> {
   const cover = await coverFile(raw.cover);
   /* 期间又切了歌：这次结果作废，避免封面滞后于标题。 */
   if (seq !== coverSeq) return;
-  const payload = JSON.stringify({ ...raw, cover });
+  const payload = JSON.stringify({ t: "state", ...raw, cover });
   const proc = child;
   if (!proc || proc.killed || !proc.stdin.writable) return;
   try {
