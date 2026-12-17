@@ -101,12 +101,14 @@ export const kugouProvider: Provider = {
   },
 
   async stream(nativeId, meta): Promise<Stream> {
-    const key = cacheKey("kugou", nativeId);
+    const quality = kugouQuality();
+    const key = cacheKey("kugou", nativeId, quality);
     const hit = await cachedUrl(key);
     if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
-    const result = await kugouStreamUrl(Number(nativeId), kugouQuality(), meta);
+    const result = await kugouStreamUrl(Number(nativeId), quality, meta);
     if (!result.ok) throw new Error(result.message ?? FAILURE_TEXT[result.reason] ?? "酷狗取流失败");
-    warmCache(key, result.url);
+    /* 试听片段不落盘：残缺音频存下来会让下次重播永远停在片段末尾。 */
+    if (!result.trial) warmCache(key, result.url);
     return {
       url: result.url,
       bitrate: result.br,

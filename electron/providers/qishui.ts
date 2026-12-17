@@ -173,10 +173,11 @@ export const qishuiProvider: Provider = {
   },
 
   async stream(nativeId): Promise<Stream> {
-    const key = cacheKey("qishui", nativeId);
+    const quality = qishuiQuality();
+    const key = cacheKey("qishui", nativeId, quality);
     const hit = await cachedUrl(key);
     if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
-    const r = await api().request("audio", { id: nativeId, quality: qishuiQuality() });
+    const r = await api().request("audio", { id: nativeId, quality });
     if (!r.ok) {
       /*
        * not-playable 有两种来源：真的未登录，或上游 /media/mget/ 没下发播放信息。
@@ -194,7 +195,8 @@ export const qishuiProvider: Provider = {
       throw new Error(r.error.message);
     }
     const data = rec(r.data);
-    warmCache(key, str(data.url));
+    /* 试听版（preview）只有一小段，不落盘。 */
+    if (!data.preview) warmCache(key, str(data.url));
     return {
       url: str(data.url),
       bitrate: 128000,

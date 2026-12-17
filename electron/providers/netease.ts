@@ -141,10 +141,11 @@ export const neteaseProvider: Provider = {
   },
 
   async stream(nativeId): Promise<Stream> {
-    const key = cacheKey("netease", nativeId);
-    const hit = await cachedUrl(key);
-    if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
     const quality = qualityForFrom(loadSettings(), "netease") as NeteaseQuality;
+    const key = cacheKey("netease", nativeId, quality);
+    const hit = await cachedUrl(key);
+    /* 缓存里只会有整曲（试听片段不落盘），命中就是完整版。 */
+    if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
     const result = await nd.neteaseStreamUrl(Number(nativeId), quality);
     if (!result.ok) {
       throw new Error(result.message || "取流失败：" + result.reason);
@@ -155,7 +156,11 @@ export const neteaseProvider: Provider = {
      * 所以在这里一次换掉，别让界面上到处再判协议。
      */
     const url = result.stream.url.replace(/^http:\/\//, "https://");
-    warmCache(key, url);
+    /*
+     * 试听片段（会员歌未登录或无权限时上游只给前 30 秒左右）不落盘：
+     * 存进去下次会把残曲当整曲播，到片段末尾又「自动跳下一首」，登录了也还是它。
+     */
+    if (!result.stream.trial) warmCache(key, url);
     return {
       url,
       bitrate: result.stream.br,

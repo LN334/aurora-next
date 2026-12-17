@@ -3,12 +3,20 @@ import { Readable } from "node:stream";
 import { mediaCache } from "./index";
 import { mediaUrlFor } from "../media/protocol";
 import { upstreamHeaders } from "../pure/remote-headers";
+import { mediaCacheKey } from "../pure/cache-key";
 
 /** 同一首正在下载时不要重复起第二次请求。 */
 const inFlight = new Set<string>();
 
-export function cacheKey(provider: string, nativeId: string): string {
-  return provider + ":" + nativeId;
+/**
+ * 媒体缓存键：平台 + 曲目 + 档位。
+ *
+ * 同一首歌不同档位拿到的是不同音频（标准/无损、试听片段/整曲），
+ * 不带档位的话换了档也会命中旧档那一份。旧版本留下的 `平台:曲目`（无档位）
+ * 键不再命中：那时候可能把试听片段也落了盘，一律当作不可信。
+ */
+export function cacheKey(provider: string, nativeId: string, quality: string): string {
+  return mediaCacheKey(provider, nativeId, quality);
 }
 
 /** 命中就返回本机协议地址；未命中返回 null，调用方走上游地址。 */

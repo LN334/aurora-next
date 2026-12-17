@@ -113,13 +113,15 @@ export const bilibiliProvider: Provider = {
 
   async stream(nativeId): Promise<Stream> {
     /* 落过盘的先播本地：地址带时效签名，缓存过的就不必再问一次。 */
-    const key = cacheKey("bilibili", nativeId);
+    const quality = bilibiliQuality();
+    const key = cacheKey("bilibili", nativeId, quality);
     const hit = await cachedUrl(key);
     if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
 
-    const result = await bilibiliStreamUrl(Number(nativeId), bilibiliQuality());
+    const result = await bilibiliStreamUrl(Number(nativeId), quality);
     if (!result.ok) throw new Error(result.message ?? "B 站取流失败");
-    warmCache(key, result.stream.url);
+    /* 试听片段不落盘：残缺音频存下来会让下次重播永远停在片段末尾。 */
+    if (!result.stream.trial) warmCache(key, result.stream.url);
     return {
       url: result.stream.url,
       bitrate: result.stream.br,

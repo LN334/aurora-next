@@ -141,12 +141,14 @@ export const qqProvider: Provider = {
   },
 
   async stream(nativeId): Promise<Stream> {
-    const key = cacheKey("qq", nativeId);
+    const quality = qqQuality();
+    const key = cacheKey("qq", nativeId, quality);
     const hit = await cachedUrl(key);
     if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
-    const result = await qqStreamUrl(nativeId, qqQuality());
+    const result = await qqStreamUrl(nativeId, quality);
     if (!result.ok) throw new Error(FAILURE_TEXT[result.reason] ?? result.message ?? "QQ 音乐取流失败");
-    warmCache(key, result.url);
+    /* 试听片段不落盘：残缺音频存下来会让下次重播永远停在片段末尾。 */
+    if (!result.trial) warmCache(key, result.url);
     return {
       url: result.url,
       bitrate: result.br,
