@@ -6,6 +6,7 @@ import { applyEq } from "./eq";
 import { saveLast } from "./persist";
 import { useSettings } from "../settings/store";
 import { usePlayer } from "./store";
+import { bindSleepWatcher } from "./sleepTimer";
 
 /**
  * 把 store 的状态接到 <audio> 上：换曲取流，播放/暂停联动，
@@ -81,5 +82,6 @@ export function useAudioSync() {
   /* 系统媒体控制：接一次就够，之后的状态变化由它自己订阅 store。 */
   useEffect(() => {
     bindSmtc();
+    bindSleepWatcher();
   }, []);
 }

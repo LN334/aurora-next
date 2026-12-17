@@ -17,7 +17,8 @@ export type AppSettings = {
   qualityByProvider: Record<string, string>;
   volume: number;
   rememberPosition: boolean;
-  crossfade: boolean;
+  /** 连播交叉淡化时长（秒），0 = 关闭。 */
+  crossfadeSec: number;
   providerOrder: string[];
   reduceMotion: boolean;
   enabledProviders: string[];
@@ -50,6 +51,8 @@ export type AppSettings = {
   alwaysShowTopbar: boolean;
   /** 未播放时收起播放条，只剩底部一条细线。 */
   autoHidePlaybar: boolean;
+  /** 加载失败时自动跳到下一首可播的歌；关着则连续失败后停下提示。 */
+  autoSkipUnplayable: boolean;
 };
 
 export type ProviderId = "netease" | "qq" | "kugou" | "qishui" | "bilibili" | "local";

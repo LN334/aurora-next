@@ -952,7 +952,7 @@
   right: 14px;
   bottom: 88px;
   z-index: 35;
-  width: 322px;
+  width: 352px;
   max-height: min(62vh, 520px);
   display: flex;
   flex-direction: column;
@@ -1016,14 +1016,83 @@
 
 .queue-row {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 0 4px 0 0;
+  border-radius: 8px;
+  text-align: left;
+}
+
+/* 行主体：原 .queue-row 的 grid 列定义挪到这里，并补齐原先 button 继承来的样式。 */
+.queue-main {
+  flex: 1 1 auto;
+  min-width: 0;
   display: grid;
   grid-template-columns: 22px 32px minmax(0, 1fr) auto;
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 5px 8px;
+  padding: 5px 4px 5px 8px;
+  border: 0;
   border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: left;
+  cursor: pointer;
+}
+
+/* 行尾编辑按钮：默认透明但始终占位可点，悬停或行内获得焦点时浮现。 */
+.queue-acts {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.queue-row:hover .queue-acts,
+.queue-row:focus-within .queue-acts {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .queue-acts {
+    opacity: 1;
+  }
+}
+
+.queue-act {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.queue-act:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-1);
+}
+
+/* 上下移在首/尾行禁用：整行悬停时 acts 虽已浮现，禁用枚仍明显变淡。 */
+.queue-act:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.queue-main:focus-visible,
+.queue-act:focus-visible {
+  outline: 1px solid rgba(139, 124, 255, 0.55);
+  outline-offset: -1px;
 }
 
 .queue-row:hover {
@@ -1078,6 +1147,8 @@
 .queue-playing {
   position: absolute;
   left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 3px;
   height: 14px;
   border-radius: 2px;

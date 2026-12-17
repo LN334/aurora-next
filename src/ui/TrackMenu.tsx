@@ -97,7 +97,7 @@ export function TrackMenu({ track, x, y, onClose }: TrackMenuProps) {
   };
 
   const left = Math.max(8, Math.min(x, window.innerWidth - 208));
-  const top = Math.max(8, Math.min(y, window.innerHeight - 168));
+  const top = Math.max(8, Math.min(y, window.innerHeight - 206));
   const label = !row
     ? "下载"
     : row.state === "done"
@@ -117,6 +117,17 @@ export function TrackMenu({ track, x, y, onClose }: TrackMenuProps) {
         }}
       />
       <div className="ctx-menu" style={{ left, top }} role="menu">
+        <button
+          className="ctx-item"
+          data-act="play-next"
+          onClick={() => {
+            usePlayer.getState().playNext(track);
+            usePlayer.getState().setNotice({ text: "已加入下一首播放", tone: "info" });
+            onClose();
+          }}
+        >
+          下一首播放
+        </button>
         {track.source !== "local" && (
           <button className="ctx-item" disabled={!!row && row.state !== "failed" && row.state !== "done"} onClick={download}>
             {label}

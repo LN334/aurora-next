@@ -10,6 +10,7 @@ import { SOURCE_LABEL, fmtDuration } from "../features/library/model";
 import { ProviderLogos } from "../ui/ProviderLogo";
 import { useView } from "./view";
 import { QueuePanel } from "./QueuePanel";
+import { SleepMenu } from "./SleepMenu";
 import { EqPanel } from "./EqPanel";
 import { useCommentPanel } from "./commentPanel";
 
@@ -274,6 +275,7 @@ export function Playbar() {
         <span className="pb-time tnum">
           {fmtDuration(elapsed)} / {fmtDuration(track.duration)}
         </span>
+        <SleepMenu />
         <button
           className={"icon-btn" + (lyricOpen ? " on-accent" : "")}
           data-act="lyric-window"

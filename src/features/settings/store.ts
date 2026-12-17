@@ -6,7 +6,7 @@ const FALLBACK: AppSettings = {
   qualityByProvider: {},
   volume: 0.8,
   rememberPosition: true,
-  crossfade: false,
+  crossfadeSec: 6,
   providerOrder: ["netease", "qq", "kugou", "qishui", "bilibili", "local"],
   reduceMotion: false,
   enabledProviders: [],
@@ -27,6 +27,7 @@ const FALLBACK: AppSettings = {
   defaultRate: 1,
   alwaysShowTopbar: true,
   autoHidePlaybar: true,
+  autoSkipUnplayable: false,
 };
 
 type SettingsStore = {

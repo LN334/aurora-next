@@ -22,8 +22,8 @@ export interface AppSettings {
   volume: number;
   /** 关掉再打开时接着上次的位置放。 */
   rememberPosition: boolean;
-  /** 切歌时淡入淡出。 */
-  crossfade: boolean;
+  /** 连播交叉淡化时长（秒），0 = 关闭。 */
+  crossfadeSec: number;
   /** 音源优先级，越靠前越先试。 */
   providerOrder: string[];
   /** 关掉转场与旋转这类装饰性动效。 */
@@ -62,6 +62,8 @@ export interface AppSettings {
   alwaysShowTopbar: boolean;
   /** 一首歌都没在放时把播放条收起来，只剩底部一条细线。 */
   autoHidePlaybar: boolean;
+  /** 加载失败时自动跳到下一首可播的歌；关着则连续失败后停下提示。 */
+  autoSkipUnplayable: boolean;
 }
 
 /** 认识的平台 id，渲染层送来的其余值一律丢掉。 */
@@ -72,7 +74,7 @@ const DEFAULTS: AppSettings = {
   qualityByProvider: {},
   volume: 0.8,
   rememberPosition: true,
-  crossfade: false,
+  crossfadeSec: 6,
   providerOrder: ["netease", "qq", "kugou", "qishui", "bilibili", "local"],
   reduceMotion: false,
   /* 一开始什么都不推流，让用户第一次启动自己挑。本机是本地文件、不算平台，不在这张表里。 */
@@ -94,6 +96,7 @@ const DEFAULTS: AppSettings = {
   defaultRate: 1,
   alwaysShowTopbar: true,
   autoHidePlaybar: true,
+  autoSkipUnplayable: false,
 };
 
 /** 桌面歌词字号档，与 src/views/LyricWin.tsx 的 SIZES 一致。 */
@@ -104,6 +107,9 @@ export const ZOOM_LEVELS: readonly number[] = [0.8, 0.9, 1, 1.1, 1.2, 1.3];
 
 /** 可保存的默认倍速，与 src/features/player/engine.ts 的 RATES 一致。 */
 const RATES: readonly number[] = [0.75, 1, 1.25, 1.5, 2];
+
+/** 连播交叉淡化时长档位（秒），与 src/features/player/crossfade.ts 的 CROSSFADE_SECONDS 一致。 */
+const CROSSFADE_SECONDS: readonly number[] = [0, 3, 6, 10];
 
 const QUALITIES: readonly string[] = [
   "standard",
@@ -134,7 +140,9 @@ function sanitize(patch: Partial<AppSettings>, base: AppSettings): AppSettings {
     next.volume = Math.min(1, Math.max(0, patch.volume));
   }
   if (typeof patch.rememberPosition === "boolean") next.rememberPosition = patch.rememberPosition;
-  if (typeof patch.crossfade === "boolean") next.crossfade = patch.crossfade;
+  if (typeof patch.crossfadeSec === "number" && CROSSFADE_SECONDS.includes(patch.crossfadeSec)) {
+    next.crossfadeSec = patch.crossfadeSec;
+  }
   if (typeof patch.reduceMotion === "boolean") next.reduceMotion = patch.reduceMotion;
   if (Array.isArray(patch.enabledProviders)) {
     const list = patch.enabledProviders.filter(
@@ -175,6 +183,7 @@ function sanitize(patch: Partial<AppSettings>, base: AppSettings): AppSettings {
   }
   if (typeof patch.alwaysShowTopbar === "boolean") next.alwaysShowTopbar = patch.alwaysShowTopbar;
   if (typeof patch.autoHidePlaybar === "boolean") next.autoHidePlaybar = patch.autoHidePlaybar;
+  if (typeof patch.autoSkipUnplayable === "boolean") next.autoSkipUnplayable = patch.autoSkipUnplayable;
   if (Array.isArray(patch.providerOrder)) {
     const list = patch.providerOrder.filter((v): v is string => typeof v === "string");
     if (list.length > 0) next.providerOrder = list;
@@ -195,11 +204,19 @@ function readFromDisk(): { value: AppSettings; ok: boolean } {
   const file = settingsFile();
   try {
     const raw = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
-    /* 旧文件缺的字段不能覆盖默认值：undefined 会让调用方拿到未定义状态。 */
+    /*
+     * 旧文件缺的字段不能覆盖默认值：undefined 会让调用方拿到未定义状态。
+     * 旧版布尔开关 crossfade 已废弃：直接丢掉，既不参与迁移也不写回文件。
+     */
     const defined = Object.fromEntries(
-      Object.entries(raw).filter(([, value]) => value !== undefined),
+      Object.entries(raw).filter(([key, value]) => key !== "crossfade" && value !== undefined),
     ) as Partial<AppSettings>;
     const merged = { ...DEFAULTS, ...defined };
+    /*
+     * 旧文件只有布尔 crossfade、没有 crossfadeSec，或 crossfadeSec 不在档位里：
+     * 一律回新默认 6 秒（旧布尔值无视）。
+     */
+    if (!CROSSFADE_SECONDS.includes(merged.crossfadeSec)) merged.crossfadeSec = DEFAULTS.crossfadeSec;
     /* 老版本的设置文件没有这张表，补成空对象，读取处就不必处理 undefined。 */
     if (!merged.qualityByProvider || typeof merged.qualityByProvider !== "object") {
       merged.qualityByProvider = {};
