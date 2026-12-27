@@ -92,9 +92,12 @@ async function sessionSummary(): Promise<string[]> {
     ["网易云", "netease-session."],
     ["QQ 音乐", "qq-auth-sessions.json"],
     ["酷狗", "kugou-session."],
-    ["汽水", "qishui-session."],
+    ["汽水", "qishui.json"],
   ];
-  return rows.map(([label, prefix]) => label + "：" + (names.some((n) => n.startsWith(prefix)) ? "有" : "无"));
+  return rows.map(([label, prefix]) => {
+    const present = prefix === "qishui.json" ? names.includes(prefix) : names.some((n) => n.startsWith(prefix));
+    return label + "：" + (present ? "有" : "无");
+  });
 }
 
 async function tailLog(lineCount: number): Promise<string> {

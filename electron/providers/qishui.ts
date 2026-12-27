@@ -17,54 +17,58 @@ const log = (text: string) => logLine("qishui", text);
 
 type Persisted = { deviceId: string; session: QishuiSession | null };
 
-const file = () => join(app.getPath("userData"), "qishui.json");
-
-function load(): Persisted {
+function createSessions() {
+  // main.ts 的静态导入早于 app.setPath("userData", ...)，首次请求时再读取最终目录。
+  const file = join(app.getPath("userData"), "qishui.json");
+  let persisted: Persisted = { deviceId: "", session: null };
   try {
-    const raw = JSON.parse(readFileSync(file(), "utf8")) as Persisted;
-    if (typeof raw.deviceId === "string") return raw;
+    const raw = JSON.parse(readFileSync(file, "utf8")) as Persisted;
+    if (typeof raw.deviceId === "string") persisted = raw;
   } catch {
     /* 第一次跑或文件坏了都当没有 */
   }
-  return { deviceId: "", session: null };
-}
-
-let persisted = load();
-if (!isQishuiDeviceId(persisted.deviceId)) {
-  persisted = { deviceId: createQishuiDeviceId(), session: null };
-}
-let session = persisted.session;
-let revision = 0;
-
-function save(): void {
-  try {
-    writeFileSync(file(), JSON.stringify({ deviceId: persisted.deviceId, session }), "utf8");
-  } catch (e) {
-    log("save session failed: " + (e instanceof Error ? e.message : String(e)));
+  if (!isQishuiDeviceId(persisted.deviceId)) {
+    persisted = { deviceId: createQishuiDeviceId(), session: null };
   }
+  let session = persisted.session;
+  let revision = 0;
+
+  function save(): void {
+    try {
+      writeFileSync(file, JSON.stringify({ deviceId: persisted.deviceId, session }), "utf8");
+    } catch (e) {
+      log("save session failed: " + (e instanceof Error ? e.message : String(e)));
+    }
+  }
+
+  return {
+    deviceId: persisted.deviceId,
+    get revision() {
+      return revision;
+    },
+    get: () => session,
+    set: (value: QishuiSession) => {
+      session = value;
+      revision += 1;
+      save();
+    },
+    clear: () => {
+      session = null;
+      revision += 1;
+      save();
+    },
+  };
 }
 
-const sessions = {
-  deviceId: persisted.deviceId,
-  get revision() {
-    return revision;
-  },
-  get: () => session,
-  set: (value: QishuiSession) => {
-    session = value;
-    revision += 1;
-    save();
-  },
-  clear: () => {
-    session = null;
-    revision += 1;
-    save();
-  },
-};
+let sessions: ReturnType<typeof createSessions> | null = null;
+function sessionStore() {
+  return sessions ??= createSessions();
+}
 
 let client: QishuiApi | null = null;
 function api(): QishuiApi {
   if (!client) {
+    const sessions = sessionStore();
     client = createQishuiApi({
       deviceId: sessions.deviceId,
       sessions,
@@ -360,7 +364,7 @@ export const qishuiProvider: Provider = {
 
   async logout() {
     await api().request("logout", {});
-    sessions.clear();
+    sessionStore().clear();
     return true;
   },
 };
